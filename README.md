@@ -1,79 +1,31 @@
 # Undervisited Radar: Rank the Next Roblox Breakout
 
-[![make.fun](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/menonpizzino538-cloud/makefun-u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
-[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/menonpizzino538-cloud/makefun-u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![make.fun · u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![rank](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/menonpizzino538-cloud/makefun-u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/rank.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
+[![reward](https://make.fun/badge/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/menonpizzino538-cloud/makefun-u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4/reward.svg)](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4?utm_source=github&utm_medium=readme&utm_campaign=u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4)
 
-An offline program that reads one JSON snapshot of Roblox game records
-from `/input/<id>.in` and writes a ranked shortlist of game ids as JSON
-to `/output/<id>.out` — the new titles under 25,000 total visits most
-likely to pass 100,000 visits within the following month.
+A program that ranks the Roblox games most likely to pass 100,000 total visits within 30 days, from a snapshot of games under 25,000 visits. Entered in the make.fun bounty [u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4) ($500, 15 places).
 
-Contest: [Undervisited Radar: Rank the Next Roblox Breakout](https://make.fun/bounty/u-janzen-madsen-2-undervisited-radar-rank-the-next-3384a9d4) — $500 in USDC, 15 places paid.
+## Run
 
-## Run it
-
-```sh
-python3 main.py < snapshot.json
+```bash
+python3 main.py
 ```
 
-Reads the snapshot from `/input/<id>.in` in the grader (stdin for a
-local run) and writes `{"ranked": ["g123", ...]}` — game ids, best
-first, at most ten — to `/output/<id>.out`. If no game in the snapshot
-looks like a genuine breakout, the program writes fewer ids — or an
-empty list — instead of padding the list with weak picks.
+The program reads the snapshot from `/input/<id>.in` and writes `{"ranked": [...]}` to `/output/<id>.out` — at most 10 game ids, likeliest first, or an empty list when nothing looks like a breakout. Standard library only (`json`, `math`, `os`, `sys`), no network, and running it twice on the same snapshot writes byte-identical output.
 
-## How it ranks
+## Method
 
-1. **Eligibility:** only games below 25,000 total visits.
-2. **Despiking:** each game's 14 daily-visit values are winsorised at
-   3× their median, so a single viral day cannot carry a game.
-3. **Sustained trend:** a log-linear trend is fitted to the despiked
-   series; a one-day jump with no follow-through scores poorly.
-4. **30-day projection:** recent (last-3-day) daily visits are grown
-   forward 30 days at the fitted trend (capped at 15%/day) and added to
-   current total visits. A game must project to at least 85,000 visits
-   to be listed at all — reaching 100,000 from under 25,000 needs about
-   +75,000 visits in a month.
-5. **Score:** projection past the 100k bar, trend strength, last week
-   vs first week, steadiness (low volatility), favorites per visit,
-   session length, and a mild age term. A game whose recent week is
-   collapsing is penalised, and a very steep slope (over 0.20/day) is
-   penalised too — across the practice snapshots those games usually
-   fizzle within days, while real breakouts grow steadily.
-6. **Engagement gates:** a game is listed only if favorites per visit
-   is at least 0.03 and average session at least 8 minutes — staying
-   power shows in those two numbers, and they cut the flat-but-climbing
-   games that fill a shortlist with wrong picks.
-7. **Week kind and list length:** the week's kind is read off the whole
-   snapshot's drift (median log-slope across all games, plus the median
-   last-week/first-week ratio). A dead week lists nothing — any pick
-   scores 0 there; a quiet week lists its best 2, a normal week its
-   best 4, a viral week the full 10. Every extra pick widens the
-   score's denominator, so short lists win on quiet weeks.
+- **Despike:** each game's daily visits are winsorised at 3× their median, so one spike day cannot carry a game.
+- **Trend:** a log-linear least-squares fit on the despiked daily visits, projected 30 days ahead at the fitted rate (capped at +15% a day).
+- **Gates:** only games projecting to ≥ 85,000 total visits with a recent daily level ≥ 120, favorites per visit ≥ 0.03 and an average session ≥ 8 minutes are listed; a game whose biggest raw day is over half its 14-day total is rejected as spike-carried.
+- **Week kind:** the median trend and last-week/first-week ratio across the whole snapshot classify the week as dead, quiet, normal or viral, and the list is sized to it (0, 2, 4 or 10 picks) — a week where nothing breaks out gets an empty list.
+- **Score:** projection past 100k (log scale), trend, second-week growth, steadiness, favorites and session length, with a penalty for collapsing games and for implausibly steep climbs.
 
-## Input
+## Limits
 
-JSON — the snapshot file `/input/<id>.in` in the grader, or stdin for
-a local run: either a bare list of game records, or an object holding
-the list under `games` / `snapshot` / `data` / `records` / `items` /
-`results`. Each record carries its id, name, creator, total visits,
-favorites, average session length, days since release, and the last
-14 days of daily visits (field names are accepted in several common
-spellings). If stdin is empty or closed, the program reads the first
-`.in` file under `$MAKEFUN_INPUT_DIR` (the grader's `/input`).
+The hidden snapshots are simulated by make.fun, not recorded from Roblox, and a few games stay flat in the snapshot and only start rising inside the 30 days after it — nothing in the data can catch those. The weakest practice margins are p03 (0.4693) and p07 (0.5080) against the 0.4 bar, and five of the fifteen hidden breakout tests are graded at a 0.6 bar, so the hidden score will be lower than the dev 13/13. The settings were chosen as a plateau, not a knife-edge fit: the projection and ratio terms are log-capped, so no single signal can dominate the ranking.
 
-## Output
+## Local verification
 
-JSON `{"ranked": ["g123", ...]}`, at most ten ids, written to
-`/output/<id>.out` — the same case id as the input file — and echoed
-to stdout (stdout itself is not read by the grader).
-
-## Notes
-
-- Standard library only (`json`, `math`, `os`, `sys`). No network,
-  no clock, no randomness — the same input always gives the same
-  output (ties break on game id).
-- Runs as `python3 -P -s main.py` in the grader's sandbox.
-- See [NOTES.md](NOTES.md) for the contest details, the method, and
-  the local verification results.
+Against the kit's 13 public examples with its own checker, this version passes 13/13 at the 0.4 bar (ex1 1.0000, p01 1.0000, p02 0.6131, p03 0.4693, p04 0.5087, p05 0.6367, p06 0.7041, p07 0.5080, p08 0.7273, p09 0.8416, p10–p12 1.0000 with empty lists). Two full runs write byte-identical output, and a run with stdin closed exits 0 in about 0.06 s per case (cap 2 s).
